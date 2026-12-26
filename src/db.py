@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 import pandas as pd
+import streamlit as st
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -121,7 +122,7 @@ def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=20, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
@@ -132,6 +133,8 @@ def transaction() -> Iterator[sqlite3.Connection]:
         conn.execute("BEGIN IMMEDIATE")
         yield conn
         conn.commit()
+        # Invalidate read caches only after a successful write transaction.
+        st.cache_data.clear()
     except Exception:
         conn.rollback()
         raise
@@ -139,29 +142,48 @@ def transaction() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+@st.cache_resource(show_spinner=False)
 def init_db() -> None:
+    """Initialise the schema once per running app process."""
     conn = get_connection()
     try:
+        # WAL is persistent for this database file, so set it once rather than
+        # taking a journal-mode lock on every read connection.
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
         conn.executescript(SCHEMA)
         conn.commit()
     finally:
         conn.close()
 
 
+@st.cache_data(ttl=60, max_entries=256, show_spinner=False)
+def _query_df_cached(sql: str, params: tuple[Any, ...]) -> pd.DataFrame:
+    conn = get_connection()
+    try:
+        return pd.read_sql_query(sql, conn, params=params)
+    finally:
+        conn.close()
+
+
 def query_df(sql: str, params: Iterable[Any] = ()) -> pd.DataFrame:
+    """Cached read query. All app writes invalidate this cache on commit."""
+    return _query_df_cached(sql, tuple(params))
+
+
+@st.cache_data(ttl=60, max_entries=256, show_spinner=False)
+def _query_one_cached(sql: str, params: tuple[Any, ...]) -> dict[str, Any] | None:
     conn = get_connection()
     try:
-        return pd.read_sql_query(sql, conn, params=tuple(params))
+        row = conn.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
     finally:
         conn.close()
 
 
-def query_one(sql: str, params: Iterable[Any] = ()) -> sqlite3.Row | None:
-    conn = get_connection()
-    try:
-        return conn.execute(sql, tuple(params)).fetchone()
-    finally:
-        conn.close()
+def query_one(sql: str, params: Iterable[Any] = ()) -> dict[str, Any] | None:
+    """Cached single-row read, returned as a serialisable mapping."""
+    return _query_one_cached(sql, tuple(params))
 
 
 def execute(sql: str, params: Iterable[Any] = ()) -> int:
