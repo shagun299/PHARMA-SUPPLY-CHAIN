@@ -50,6 +50,17 @@ with qa4:
     st.markdown('<div class="action-card"><strong>＋ Create purchase order</strong><span>Plan replenishment from an approved supplier.</span></div>', unsafe_allow_html=True)
     page_button("Create purchase order", "pages/purchase_orders.py", "dashboard_create_po")
 
+section_heading("Operational tools", "Quality, supplier performance and daily action management")
+ops1,ops2,ops3,ops4=st.columns(4)
+with ops1:
+    page_button("Batch & quality","pages/batch_quality.py","dashboard_batch_quality",primary=True)
+with ops2:
+    page_button("Supplier intelligence","pages/supplier_intelligence.py","dashboard_supplier_intelligence")
+with ops3:
+    page_button("Control tower","pages/control_tower.py","dashboard_control_tower")
+with ops4:
+    page_button("Reports & audit","pages/reports_audit.py","dashboard_reports_audit")
+
 section_heading("Supply position", "Inventory availability and supplier qualification")
 left, right = st.columns([1.35, 1])
 with left:

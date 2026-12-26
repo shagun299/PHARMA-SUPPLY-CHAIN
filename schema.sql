@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     order_date TEXT NOT NULL,
     expected_delivery_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Confirmed','Partially Received','Completed','Cancelled')),
+    completed_at TEXT,
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -101,3 +102,38 @@ CREATE INDEX IF NOT EXISTS idx_po_status ON purchase_orders(status);
 CREATE INDEX IF NOT EXISTS idx_po_delivery ON purchase_orders(expected_delivery_date);
 CREATE INDEX IF NOT EXISTS idx_tx_api_date ON inventory_transactions(api_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_import_period ON import_statistics(period, hs_code);
+
+CREATE TABLE IF NOT EXISTS warehouses (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, city TEXT,
+ is_default INTEGER NOT NULL DEFAULT 0 CHECK(is_default IN (0,1)),
+ is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS material_batches (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, batch_number TEXT NOT NULL,
+ api_id INTEGER NOT NULL REFERENCES apis(id) ON DELETE RESTRICT,
+ supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+ po_item_id INTEGER REFERENCES purchase_order_items(id) ON DELETE RESTRICT,
+ warehouse_id INTEGER NOT NULL REFERENCES warehouses(id) ON DELETE RESTRICT,
+ manufacture_date TEXT NOT NULL, expiry_date TEXT NOT NULL, retest_date TEXT,
+ received_date TEXT NOT NULL, received_qty REAL NOT NULL CHECK(received_qty>0),
+ current_qty REAL NOT NULL CHECK(current_qty>=0),
+ quality_status TEXT NOT NULL DEFAULT 'Quarantined' CHECK(quality_status IN ('Quarantined','Released','Rejected','On Hold')),
+ coa_reference TEXT, notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(api_id,batch_number)
+);
+CREATE TABLE IF NOT EXISTS batch_movements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id INTEGER NOT NULL REFERENCES material_batches(id) ON DELETE RESTRICT,
+ action TEXT NOT NULL, quantity REAL NOT NULL DEFAULT 0 CHECK(quantity>=0), from_status TEXT, to_status TEXT,
+ reference TEXT, notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS supplier_documents (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+ batch_id INTEGER REFERENCES material_batches(id) ON DELETE RESTRICT, document_type TEXT NOT NULL,
+ document_number TEXT, issued_on TEXT, expires_on TEXT, filename TEXT NOT NULL,
+ content_type TEXT NOT NULL, content BLOB NOT NULL, notes TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_batches_api_status ON material_batches(api_id,quality_status);
+CREATE INDEX IF NOT EXISTS idx_batches_expiry ON material_batches(expiry_date);
+CREATE INDEX IF NOT EXISTS idx_batch_movement_batch ON batch_movements(batch_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_supplier_document_expiry ON supplier_documents(expires_on);
+

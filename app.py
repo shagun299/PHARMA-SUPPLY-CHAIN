@@ -47,6 +47,10 @@ pages = [
     st.Page("pages/purchase_orders.py", title="Purchase orders", icon="🧾"),
     st.Page("pages/import_intelligence.py", title="Import intelligence", icon="🌐"),
     st.Page("pages/risk_overview.py", title="Risk overview", icon="⚠️"),
+    st.Page("pages/batch_quality.py", title="Batch & quality", icon="🧪"),
+    st.Page("pages/supplier_intelligence.py", title="Supplier intelligence", icon="🏭"),
+    st.Page("pages/control_tower.py", title="Control tower", icon="🎯"),
+    st.Page("pages/reports_audit.py", title="Reports & audit", icon="📑"),
 ]
 
 nav = st.navigation(pages)

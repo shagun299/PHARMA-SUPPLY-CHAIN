@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import streamlit as st
 
 from src.db import log_activity, query_df, transaction
-from src.logic import ValidationError, create_purchase_order, receive_purchase_order_item
+from src.logic import ValidationError, create_purchase_order_multi, receive_purchase_order_item
 from src.ui import format_inr, page_button, page_header
 
 page_header("Purchase orders", "Create orders, monitor expected delivery and post receipts into inventory.")
@@ -22,35 +22,33 @@ if suppliers.empty or apis.empty:
         with setup_cols[1 if apis.empty else 0]:
             page_button("＋ Register a supplier", "pages/suppliers.py", "po_add_supplier", primary=True)
 else:
-    supplier_labels = {f"{r.supplier_code} · {r.name} ({r.qualification_status})": int(r.id) for r in suppliers.itertuples()}
-    api_labels = {f"{r.material_code} · {r.name}": int(r.id) for r in apis.itertuples()}
-    existing_po_count = int(query_df("SELECT COUNT(*) AS count FROM purchase_orders").iloc[0]["count"])
-    with st.expander("＋ Create purchase order", expanded=existing_po_count == 0):
-        with st.form("create_po_form", clear_on_submit=True):
-            a,b = st.columns(2)
-            po_number = a.text_input("PO number *", placeholder="PO-2027-0001")
-            supplier_label = b.selectbox("Supplier", list(supplier_labels))
-            c,d = st.columns(2)
-            order_date = c.date_input("Order date", value=date.today())
-            expected_date = d.date_input("Expected delivery", value=date.today()+timedelta(days=21))
-            e,f,g = st.columns(3)
-            api_label = e.selectbox("Material", list(api_labels))
-            qty = f.number_input("Order quantity", min_value=0.0, value=0.0, step=10.0)
-            unit_price = g.number_input("Unit price (₹)", min_value=0.0, value=0.0, step=10.0)
-            notes = st.text_area("Notes")
-            chosen_supplier = suppliers.loc[suppliers.id == supplier_labels[supplier_label]].iloc[0]
-            if chosen_supplier.qualification_status != "Approved":
-                st.warning("Selected supplier is not currently marked Approved. Confirm the company's approved-supplier controls before procurement.")
-            submit = st.form_submit_button("Create purchase order", type="primary")
-            if submit:
-                try:
-                    create_purchase_order(po_number, supplier_labels[supplier_label], order_date.isoformat(), expected_date.isoformat(), api_labels[api_label], qty, unit_price, notes)
-                    st.success("Purchase order created with Pending status.")
-                    st.rerun()
-                except ValidationError as exc:
-                    st.error(str(exc))
-                except Exception as exc:
-                    st.error(f"Could not create purchase order: {exc}")
+    approved_suppliers=suppliers[suppliers.qualification_status=="Approved"]
+    if approved_suppliers.empty:
+        st.warning("No supplier is marked Approved. Complete qualification through the authorised quality process before procurement.")
+        page_button("Review suppliers","pages/suppliers.py","po_review_suppliers",primary=True)
+    else:
+        supplier_labels={f"{r.supplier_code} · {r.name}":int(r.id) for r in approved_suppliers.itertuples()}
+        api_labels={f"{r.material_code} · {r.name}":int(r.id) for r in apis.itertuples()}
+        existing_po_count=int(query_df("SELECT COUNT(*) AS count FROM purchase_orders").iloc[0]["count"])
+        with st.expander("＋ Create purchase order",expanded=existing_po_count==0):
+            line_count=st.selectbox("Number of material lines",[1,2,3,4,5],key="po_material_line_count")
+            with st.form("create_po_form",clear_on_submit=True):
+                a,b=st.columns(2);po_number=a.text_input("PO number *",placeholder="PO-2027-0001");supplier_label=b.selectbox("Approved supplier",list(supplier_labels))
+                c,d=st.columns(2);order_date=c.date_input("Order date",value=date.today());expected_date=d.date_input("Expected delivery",value=date.today()+timedelta(days=21))
+                items=[]
+                for idx in range(line_count):
+                    st.markdown(f"**Material line {idx+1}**")
+                    x,y,z=st.columns(3);api_label=x.selectbox("Material",list(api_labels),key=f"po_api_{idx}")
+                    qty=y.number_input("Quantity",min_value=0.0,value=0.0,step=10.0,key=f"po_qty_{idx}")
+                    price=z.number_input("Unit price (₹)",min_value=0.0,value=0.0,step=10.0,key=f"po_price_{idx}")
+                    items.append({"api_id":api_labels[api_label],"quantity":qty,"unit_price":price})
+                notes=st.text_area("Notes")
+                if st.form_submit_button("Create multi-line purchase order",type="primary"):
+                    try:
+                        create_purchase_order_multi(po_number,supplier_labels[supplier_label],order_date.isoformat(),expected_date.isoformat(),items,notes)
+                        st.success(f"Purchase order created with {len(items)} material line(s).");st.rerun()
+                    except ValidationError as exc:st.error(str(exc))
+                    except Exception as exc:st.error(f"Could not create purchase order: {exc}")
 
 po_df = query_df("""SELECT p.id,p.po_number,p.order_date,p.expected_delivery_date,p.status,p.notes,
     s.name AS supplier,s.qualification_status AS supplier_status,

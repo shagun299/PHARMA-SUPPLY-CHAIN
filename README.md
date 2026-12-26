@@ -17,6 +17,11 @@ The current Streamlit MVP includes API/material master data, supplier records, i
 - API intelligence: create, search, edit and delete material records.
 - Suppliers: supplier profiles, material relationships, qualification status and lead-time information.
 - Inventory: receipts, issues and adjustments with transaction history; separate reserved and quarantined quantities.
+- Batch & quality: batch allocation without double-counting stock, quarantine/release/hold/reject, expiry/retest alerts, warehouse tags and recall trace.
+- Supplier intelligence: document vault, expiry monitoring, material coverage and delivery KPIs based on completed PO timestamps.
+- Control tower: in-app action queue, overdue PO warnings and reorder suggestions from 90-day issue history.
+- Smart procurement: multi-material POs with per-line and supplier-material validation.
+- Reports & audit: CSV exports, ZIP report bundle and activity history.
 - Purchase orders: create orders, confirm/cancel them, receive partial or complete quantities and update inventory atomically.
 - Import intelligence: validated CSV imports, country-level shares, HHI concentration calculations, historical trends and exports.
 - Risk overview: transparent rules for low stock, overdue purchase orders, supplier qualification and import concentration.
@@ -61,13 +66,18 @@ The period must use YYYY-MM. Optional fields are data_source and is_simulated (0
 
     python -m unittest discover -s tests -v
 
+## Operational module notes
+
+Batch creation allocates previously recorded on-hand stock and never adds stock twice. Quality disposition synchronises aggregate quarantine; batch issues reduce batch quantity and material on-hand in one transaction. Supplier documents are stored as SQLite BLOBs and inherit the host's persistence limitations.
+
 ## MVP limitations
 
-- No login, role-based access control or multi-tenant isolation.
+- Authentication, role-based access control and multi-tenant isolation are not enabled. This is not a secured multi-user workspace.
 - No direct ERP, supplier portal or instrument integrations.
-- Purchase order creation currently supports one material line per PO.
+- Email notifications require SMTP/provider credentials and are not enabled; in-app alerts are available.
+- Warehouse visibility is batch-location based; unbatched stock remains at material level until allocated.
 - Trade-data CSV ingestion is manual; no live government data sync is implemented.
-- Risk alerts are transparent rules, not trained ML predictions.
+- Reorder and risk insights are transparent rules/statistical estimates, not trained ML predictions or disruption probabilities.
 - Local SQLite on ephemeral hosting is not suitable for durable production data; configure persistent storage or a managed database before using this with real company records.
 
 ## Planned next phases
