@@ -34,4 +34,15 @@ class ExtendedWorkflowTests(unittest.TestCase):
   self.assertEqual(int(db.query_one("SELECT COUNT(*) AS n FROM purchase_order_items WHERE purchase_order_id=?",(po,))["n"]),2)
  def test_duplicate_lines_rejected(self):
   with self.assertRaises(ValidationError):create_purchase_order_multi("PO-DUP",1,"2026-12-01","2026-12-20",[{"api_id":1,"quantity":10},{"api_id":1,"quantity":20}])
+ def test_expired_batch_cannot_be_released_or_issued(self):
+  from datetime import date,timedelta
+  self.add_stock(20)
+  expired=(date.today()-timedelta(days=1)).isoformat()
+  mfg=(date.today()-timedelta(days=365)).isoformat()
+  bid=allocate_material_batch(1,1,1,"LOT-EXPIRED",10,mfg,expired)
+  with self.assertRaises(ValidationError):set_batch_quality_status(bid,"Released","QA check")
+  with db.transaction() as conn:
+   conn.execute("UPDATE inventory SET quarantined=quarantined-10 WHERE api_id=1")
+   conn.execute("UPDATE material_batches SET quality_status='Released' WHERE id=?",(bid,))
+  with self.assertRaises(ValidationError):issue_from_batch(bid,1,"ISS-EXPIRED")
 if __name__=="__main__":unittest.main()

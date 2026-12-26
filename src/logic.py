@@ -284,11 +284,17 @@ def allocate_material_batch(api_id: int, supplier_id: int, warehouse_id: int, ba
 def set_batch_quality_status(batch_id: int, new_status: str, notes: str = "", reference: str = "") -> None:
     if new_status not in {"Quarantined","Released","Rejected","On Hold"}: raise ValidationError("Unsupported batch status.")
     with transaction() as conn:
-        batch=conn.execute("SELECT id,batch_number,api_id,current_qty,quality_status FROM material_batches WHERE id=?",(int(batch_id),)).fetchone()
+        batch=conn.execute("SELECT id,batch_number,api_id,current_qty,quality_status,expiry_date,retest_date FROM material_batches WHERE id=?",(int(batch_id),)).fetchone()
         if not batch: raise ValidationError("Batch does not exist.")
         old=str(batch["quality_status"])
         if old==new_status: raise ValidationError("Batch already has this status.")
         if old=="Rejected": raise ValidationError("Rejected batches are locked; follow authorised disposition.")
+        if new_status=="Released":
+            today=date.today()
+            if batch["expiry_date"] and date.fromisoformat(str(batch["expiry_date"])) < today:
+                raise ValidationError("Expired batches cannot be released.")
+            if batch["retest_date"] and date.fromisoformat(str(batch["retest_date"])) < today:
+                raise ValidationError("Retest-overdue batches cannot be released.")
         qty=float(batch["current_qty"]);old_q=old in {"Quarantined","Rejected","On Hold"};new_q=new_status in {"Quarantined","Rejected","On Hold"}
         delta=(int(new_q)-int(old_q))*qty
         if delta:
@@ -306,10 +312,15 @@ def issue_from_batch(batch_id: int, quantity: float, reference: str = "", notes:
     if qty<=0 or not math.isfinite(qty): raise ValidationError("Issue quantity must be positive and finite.")
     tx_ref=f"TX-{uuid.uuid4().hex[:12].upper()}"
     with transaction() as conn:
-        b=conn.execute("""SELECT b.id,b.batch_number,b.api_id,b.current_qty,b.quality_status,a.name AS material
+        b=conn.execute("""SELECT b.id,b.batch_number,b.api_id,b.current_qty,b.quality_status,b.expiry_date,b.retest_date,a.name AS material
                           FROM material_batches b JOIN apis a ON a.id=b.api_id WHERE b.id=?""",(int(batch_id),)).fetchone()
         if not b: raise ValidationError("Batch does not exist.")
         if b["quality_status"]!="Released": raise ValidationError("Only Released batches can be issued.")
+        today=date.today()
+        if b["expiry_date"] and date.fromisoformat(str(b["expiry_date"])) < today:
+            raise ValidationError("Expired batches cannot be issued.")
+        if b["retest_date"] and date.fromisoformat(str(b["retest_date"])) < today:
+            raise ValidationError("Retest-overdue batches cannot be issued.")
         if qty>float(b["current_qty"])+1e-9: raise ValidationError("Issue exceeds batch balance.")
         inv=conn.execute("SELECT on_hand,reserved,quarantined FROM inventory WHERE api_id=?",(int(b["api_id"]),)).fetchone()
         if not inv or float(inv["on_hand"])-qty < float(inv["reserved"])+float(inv["quarantined"])-1e-9:
