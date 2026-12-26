@@ -39,21 +39,31 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
 
-pages = [
-    st.Page("pages/dashboard.py", title="Overview", icon="📊", default=True),
-    st.Page("pages/api_intelligence.py", title="API intelligence", icon="🧬"),
-    st.Page("pages/suppliers.py", title="Suppliers", icon="🏭"),
-    st.Page("pages/inventory.py", title="Inventory", icon="📦"),
-    st.Page("pages/purchase_orders.py", title="Purchase orders", icon="🧾"),
-    st.Page("pages/import_intelligence.py", title="Import intelligence", icon="🌐"),
-    st.Page("pages/risk_overview.py", title="Risk overview", icon="⚠️"),
-    st.Page("pages/batch_quality.py", title="Batch & quality", icon="🧪"),
-    st.Page("pages/supplier_intelligence.py", title="Supplier intelligence", icon="🏭"),
-    st.Page("pages/control_tower.py", title="Control tower", icon="🎯"),
-    st.Page("pages/reports_audit.py", title="Reports & audit", icon="📑"),
-]
+navigation = {
+    "CONTROL CENTER": [
+        st.Page("pages/dashboard.py", title="Overview", icon="📊", default=True),
+    ],
+    "SUPPLY INTELLIGENCE": [
+        st.Page("pages/api_intelligence.py", title="API intelligence", icon="🧬"),
+        st.Page("pages/import_intelligence.py", title="Import intelligence", icon="🌐"),
+        st.Page("pages/risk_overview.py", title="Risk overview", icon="⚠️"),
+    ],
+    "OPERATIONS": [
+        st.Page("pages/inventory.py", title="Inventory", icon="📦"),
+        st.Page("pages/purchase_orders.py", title="Purchase orders", icon="🧾"),
+        st.Page("pages/batch_quality.py", title="Batch & quality", icon="🧪"),
+        st.Page("pages/control_tower.py", title="Control tower", icon="🎯"),
+    ],
+    "SUPPLIER NETWORK": [
+        st.Page("pages/suppliers.py", title="Suppliers", icon="🏭"),
+        st.Page("pages/supplier_intelligence.py", title="Supplier intelligence", icon="📈"),
+    ],
+    "GOVERNANCE": [
+        st.Page("pages/reports_audit.py", title="Reports & audit", icon="📑"),
+    ],
+}
 
-nav = st.navigation(pages)
+nav = st.navigation(navigation, position="sidebar")
 with st.sidebar:
     st.markdown(
         '<div class="sidebar-foot"><strong>API SENTINEL · MVP</strong>'
