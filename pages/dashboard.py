@@ -6,7 +6,7 @@ import plotly.express as px
 import streamlit as st
 
 from src.db import query_df, query_one
-from src.ui import format_inr, section_heading, show_demo_note
+from src.ui import format_inr, page_button, section_heading, show_demo_note
 
 st.markdown(
     f'<div class="hero-panel"><div class="hero-kicker">SUPPLY CHAIN CONTROL CENTER · {date.today().strftime("%d %b %Y").upper()}</div>'
@@ -39,16 +39,16 @@ section_heading("Quick actions", "Jump directly to common workflows")
 qa1, qa2, qa3, qa4 = st.columns(4)
 with qa1:
     st.markdown('<div class="action-card"><strong>＋ Add a material</strong><span>Register an API, intermediate or excipient.</span></div>', unsafe_allow_html=True)
-    st.page_link("pages/api_intelligence.py", label="Open API intelligence", icon="🧬")
+    page_button("Add material", "pages/api_intelligence.py", "dashboard_add_material")
 with qa2:
     st.markdown('<div class="action-card"><strong>＋ Register supplier</strong><span>Maintain vendor details and qualification status.</span></div>', unsafe_allow_html=True)
-    st.page_link("pages/suppliers.py", label="Open suppliers", icon="🏭")
+    page_button("Register supplier", "pages/suppliers.py", "dashboard_add_supplier")
 with qa3:
     st.markdown('<div class="action-card"><strong>＋ Record stock</strong><span>Post receipts, issues and stock allocations.</span></div>', unsafe_allow_html=True)
-    st.page_link("pages/inventory.py", label="Open inventory", icon="📦")
+    page_button("Manage inventory", "pages/inventory.py", "dashboard_open_inventory")
 with qa4:
     st.markdown('<div class="action-card"><strong>＋ Create purchase order</strong><span>Plan replenishment from an approved supplier.</span></div>', unsafe_allow_html=True)
-    st.page_link("pages/purchase_orders.py", label="Open purchasing", icon="🧾")
+    page_button("Create purchase order", "pages/purchase_orders.py", "dashboard_create_po")
 
 section_heading("Supply position", "Inventory availability and supplier qualification")
 left, right = st.columns([1.35, 1])
@@ -74,7 +74,8 @@ with left:
         )
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
     else:
-        st.info("Add materials to start seeing stock positions.")
+        st.info("Add a material to start tracking stock availability.")
+        page_button("＋ Add a material", "pages/api_intelligence.py", "dashboard_stock_add_material")
 with right:
     statuses = query_df("SELECT qualification_status AS status, COUNT(*) AS suppliers FROM suppliers GROUP BY qualification_status")
     if not statuses.empty:
@@ -85,7 +86,8 @@ with right:
                           legend_title=None, font=dict(family="Inter, sans-serif", color="#526176", size=10))
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
     else:
-        st.info("Supplier qualification distribution will appear when suppliers are registered.")
+        st.info("Register suppliers to see qualification distribution.")
+        page_button("＋ Register a supplier", "pages/suppliers.py", "dashboard_chart_add_supplier")
 
 section_heading("Needs attention", f"{low_stock} low-stock materials · {overdue_pos} overdue orders")
 low = query_df("""SELECT a.material_code AS code,a.name AS material,a.criticality,a.unit,

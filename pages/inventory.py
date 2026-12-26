@@ -5,7 +5,7 @@ import streamlit as st
 
 from src.db import log_activity, query_df, transaction
 from src.logic import ValidationError, record_inventory_transaction
-from src.ui import page_header
+from src.ui import page_button, page_header
 
 page_header("Inventory management", "Track physical, reserved and quarantined quantities with a traceable transaction history.")
 stock = query_df("""SELECT a.id AS api_id,a.material_code,a.name,a.unit,a.minimum_stock,
@@ -23,7 +23,8 @@ if not stock.empty:
     c.metric("Below minimum", low_count)
 st.markdown("### Current stock position")
 if stock.empty:
-    st.info("Add a material in API Intelligence before recording inventory.")
+    st.info("Your material register is empty. Add a material first, then return here to record its stock.")
+    page_button("＋ Add a material", "pages/api_intelligence.py", "inventory_add_material", primary=True)
 else:
     st.dataframe(stock[["material_code","name","unit","on_hand","reserved","quarantined","available","minimum_stock","updated_at"]], use_container_width=True, hide_index=True)
     csv = stock.to_csv(index=False).encode("utf-8")

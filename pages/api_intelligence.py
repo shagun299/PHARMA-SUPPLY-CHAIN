@@ -37,11 +37,18 @@ with st.expander("＋ Add API / material", expanded=materials.empty):
                     st.error(f"Could not save material: {exc}")
 
 st.markdown("### Material register")
-search = st.text_input("Search materials", placeholder="Search by name, code or HS code")
+def clear_material_search() -> None:
+    st.session_state["api_material_search"] = ""
+
+search = st.text_input("Search materials", placeholder="Search by name, code or HS code", key="api_material_search")
 if search:
     materials = query_df("SELECT * FROM apis WHERE name LIKE ? OR material_code LIKE ? OR hs_code LIKE ? ORDER BY name", (f"%{search}%", f"%{search}%", f"%{search}%"))
 if materials.empty:
-    st.info("No materials found. Add a material above or load the demo workspace from the sidebar.")
+    if search:
+        st.info("No materials match this search.")
+        st.button("Clear search", key="clear_api_material_search", on_click=clear_material_search)
+    else:
+        st.info("No materials yet. The Add API / material form above is ready for your first entry.")
 else:
     st.dataframe(materials[["material_code","name","category","hs_code","unit","criticality","minimum_stock"]], use_container_width=True, hide_index=True)
     st.markdown("### Edit or remove a material")

@@ -8,8 +8,9 @@ from src.ui import page_header
 page_header("Supplier management", "Maintain supplier profiles, material relationships and qualification visibility.")
 api_df = query_df("SELECT id, material_code, name FROM apis ORDER BY name")
 api_options = {f"{r.material_code} · {r.name}": int(r.id) for r in api_df.itertuples()}
+supplier_setup = query_df("SELECT id FROM suppliers")
 
-with st.expander("＋ Register supplier", expanded=False):
+with st.expander("＋ Register supplier", expanded=supplier_setup.empty):
     with st.form("add_supplier_form", clear_on_submit=True):
         a,b,c = st.columns(3)
         code = a.text_input("Supplier code *", placeholder="SUP-IN-005")
@@ -45,8 +46,12 @@ with st.expander("＋ Register supplier", expanded=False):
 suppliers = query_df("""SELECT s.*, GROUP_CONCAT(a.name, ', ') AS materials
     FROM suppliers s LEFT JOIN supplier_apis sa ON sa.supplier_id=s.id LEFT JOIN apis a ON a.id=sa.api_id
     GROUP BY s.id ORDER BY s.name""")
-search = st.text_input("Search suppliers", placeholder="Name, code or country")
-status_filter = st.multiselect("Qualification status", ["Approved", "Under Evaluation", "Suspended", "Not Qualified"])
+def clear_supplier_filters() -> None:
+    st.session_state["supplier_search"] = ""
+    st.session_state["supplier_status_filter"] = []
+
+search = st.text_input("Search suppliers", placeholder="Name, code or country", key="supplier_search")
+status_filter = st.multiselect("Qualification status", ["Approved", "Under Evaluation", "Suspended", "Not Qualified"], key="supplier_status_filter")
 if search:
     suppliers = suppliers[suppliers.apply(lambda r: search.lower() in " ".join(str(x) for x in [r.supplier_code,r.name,r.country]).lower(), axis=1)]
 if status_filter:
@@ -54,6 +59,7 @@ if status_filter:
 st.markdown("### Supplier register")
 if suppliers.empty:
     st.info("No suppliers match the selected filters.")
+    st.button("Clear filters", key="clear_supplier_filters", on_click=clear_supplier_filters)
 else:
     st.dataframe(suppliers[["supplier_code","name","supplier_type","country","qualification_status","typical_lead_time_days","materials"]], use_container_width=True, hide_index=True)
     labels = {f"{r.supplier_code} · {r.name}": int(r.id) for r in suppliers.itertuples()}

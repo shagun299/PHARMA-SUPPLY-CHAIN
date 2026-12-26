@@ -6,18 +6,26 @@ import streamlit as st
 
 from src.db import log_activity, query_df, transaction
 from src.logic import ValidationError, create_purchase_order, receive_purchase_order_item
-from src.ui import format_inr, page_header
+from src.ui import format_inr, page_button, page_header
 
 page_header("Purchase orders", "Create orders, monitor expected delivery and post receipts into inventory.")
 suppliers = query_df("SELECT id,supplier_code,name,qualification_status FROM suppliers ORDER BY name")
 apis = query_df("SELECT id,material_code,name,unit FROM apis ORDER BY name")
 
 if suppliers.empty or apis.empty:
-    st.info("Add at least one supplier and one API/material before creating a purchase order.")
+    st.info("Complete the missing setup step before creating a purchase order.")
+    setup_cols = st.columns(2)
+    if apis.empty:
+        with setup_cols[0]:
+            page_button("＋ Add a material", "pages/api_intelligence.py", "po_add_material", primary=True)
+    if suppliers.empty:
+        with setup_cols[1 if apis.empty else 0]:
+            page_button("＋ Register a supplier", "pages/suppliers.py", "po_add_supplier", primary=True)
 else:
     supplier_labels = {f"{r.supplier_code} · {r.name} ({r.qualification_status})": int(r.id) for r in suppliers.itertuples()}
     api_labels = {f"{r.material_code} · {r.name}": int(r.id) for r in apis.itertuples()}
-    with st.expander("＋ Create purchase order", expanded=False):
+    existing_po_count = int(query_df("SELECT COUNT(*) AS count FROM purchase_orders").iloc[0]["count"])
+    with st.expander("＋ Create purchase order", expanded=existing_po_count == 0):
         with st.form("create_po_form", clear_on_submit=True):
             a,b = st.columns(2)
             po_number = a.text_input("PO number *", placeholder="PO-2027-0001")

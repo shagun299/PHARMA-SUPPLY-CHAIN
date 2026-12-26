@@ -91,3 +91,14 @@ def show_demo_note() -> None:
         'Use authorised company records or verified government trade data before making business decisions.</div></div>',
         unsafe_allow_html=True,
     )
+
+
+def page_button(label: str, page: str, key: str, primary: bool = False) -> None:
+    """Render a visible button that navigates to another Streamlit page."""
+    if st.button(
+        label,
+        key=key,
+        type="primary" if primary else "secondary",
+        use_container_width=True,
+    ):
+        st.switch_page(page)

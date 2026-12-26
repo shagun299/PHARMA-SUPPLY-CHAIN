@@ -10,11 +10,12 @@ from src.ui import format_inr, page_header, show_demo_note
 
 page_header("Import intelligence", "Explore API-related trade records, source-country concentration and import trends.")
 show_demo_note()
+all_data = query_df("SELECT * FROM import_statistics ORDER BY period DESC,country")
 
 TEMPLATE = "period,hs_code,product_description,country,import_value_inr,import_quantity,quantity_unit,data_source,is_simulated\n2025-01,29419090,Example classification,India,1000000,1000,kg,User uploaded,0\n"
 st.download_button("Download CSV template", TEMPLATE.encode("utf-8"), "api_import_template.csv", "text/csv")
 
-with st.expander("Upload trade statistics CSV", expanded=False):
+with st.expander("Upload trade statistics CSV", expanded=all_data.empty):
     st.markdown("Required columns: period, hs_code, product_description, country, import_value_inr, import_quantity, quantity_unit. Optional: data_source, is_simulated.")
     file = st.file_uploader("Choose CSV file", type=["csv"], key="trade_csv")
     if file is not None:
@@ -60,9 +61,8 @@ with st.expander("Upload trade statistics CSV", expanded=False):
         except Exception as exc:
             st.error(f"Could not read the CSV: {exc}")
 
-all_data = query_df("SELECT * FROM import_statistics ORDER BY period DESC,country")
 if all_data.empty:
-    st.info("No trade data available. Upload a validated CSV or load the demo workspace.")
+    st.info("No trade data available yet. The CSV upload panel above is open and ready for your file.")
 else:
     hs_list = sorted(all_data.hs_code.astype(str).unique().tolist())
     selected_hs = st.selectbox("HS code", hs_list)
