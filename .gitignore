@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+.streamlit/secrets.toml
+data/api_sentinel.db
+data/api_sentinel.db-shm
+data/api_sentinel.db-wal
+.DS_Store
