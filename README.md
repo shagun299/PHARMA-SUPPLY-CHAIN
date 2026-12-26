@@ -1,5 +1,12 @@
 # API SENTINEL
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20API%20Sentinel-167763?style=for-the-badge)](https://api-sentinel-6j0e.onrender.com)
+
+**Live website:** https://api-sentinel-6j0e.onrender.com
+
+> The interactive application is hosted on Render. GitHub displays the source code and project documentation; open the Live Demo link above to use the running website.
+
+
 API Sentinel is an AI-ready pharmaceutical API supply-chain intelligence workspace for small and medium-sized Indian pharmaceutical manufacturers.
 
 The current Streamlit MVP includes API/material master data, supplier records, inventory movements, purchase orders, trade-data imports and transparent rule-based risk alerts. Its interface uses a consistent light SaaS design with an operational dashboard, quick workflow links and clearer data-quality notices.
