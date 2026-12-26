@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from .db import log_activity, transaction
+from .db import log_activity, query_df, transaction
 
 
 class ValidationError(ValueError):

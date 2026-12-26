@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from src import db
-from src.logic import ValidationError,allocate_material_batch,create_purchase_order_multi,issue_from_batch,record_inventory_transaction,set_batch_quality_status
+from src.logic import (ValidationError,allocate_material_batch,create_purchase_order_multi,issue_from_batch,record_inventory_transaction,set_batch_quality_status,reorder_recommendations,supplier_performance)
 class ExtendedWorkflowTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/"test.db";self.patch=patch.object(db,"DB_PATH",self.path);self.patch.start()
@@ -45,4 +45,15 @@ class ExtendedWorkflowTests(unittest.TestCase):
    conn.execute("UPDATE inventory SET quarantined=quarantined-10 WHERE api_id=1")
    conn.execute("UPDATE material_batches SET quality_status='Released' WHERE id=?",(bid,))
   with self.assertRaises(ValidationError):issue_from_batch(bid,1,"ISS-EXPIRED")
+
+ def test_supplier_and_reorder_read_models(self):
+  self.add_stock(100)
+  recommendations=reorder_recommendations()
+  self.assertEqual(len(recommendations),1)
+  self.assertEqual(recommendations.iloc[0]["material_code"],"API-X")
+  scorecard=supplier_performance()
+  self.assertEqual(len(scorecard),1)
+  self.assertEqual(int(scorecard.iloc[0]["total_pos"]),0)
+  self.assertIsNone(scorecard.iloc[0]["on_time_pct"])
+
 if __name__=="__main__":unittest.main()
