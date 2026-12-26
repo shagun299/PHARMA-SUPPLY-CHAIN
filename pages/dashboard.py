@@ -1,77 +1,124 @@
 from __future__ import annotations
 
-import pandas as pd
+from datetime import date
+
 import plotly.express as px
 import streamlit as st
 
 from src.db import query_df, query_one
-from src.ui import format_inr, page_header, show_demo_note
+from src.ui import format_inr, section_heading, show_demo_note
 
-page_header("Supply chain overview", "A live view of materials, suppliers, inventory and procurement activity.")
+st.markdown(
+    f'<div class="hero-panel"><div class="hero-kicker">SUPPLY CHAIN CONTROL CENTER · {date.today().strftime("%d %b %Y").upper()}</div>'
+    '<h2>See risk earlier. Plan supply smarter.</h2>'
+    '<p>One workspace to understand API sourcing exposure, material availability, supplier readiness and procurement activity across your operation.</p>'
+    '</div>',
+    unsafe_allow_html=True,
+)
 show_demo_note()
 
 api_count = int(query_one("SELECT COUNT(*) AS n FROM apis")["n"])
 supplier_count = int(query_one("SELECT COUNT(*) AS n FROM suppliers")["n"])
-po_pending = int(query_one("SELECT COUNT(*) AS n FROM purchase_orders WHERE status IN ('Pending','Confirmed','Partially Received')")["n"])
+approved_count = int(query_one("SELECT COUNT(*) AS n FROM suppliers WHERE qualification_status='Approved'")["n"])
+po_open = int(query_one("SELECT COUNT(*) AS n FROM purchase_orders WHERE status IN ('Pending','Confirmed','Partially Received')")["n"])
 stock_value = float(query_one("""SELECT COALESCE(SUM(i.on_hand * COALESCE(p.avg_price,0)),0) AS v
     FROM inventory i LEFT JOIN (SELECT api_id, AVG(unit_price) AS avg_price FROM purchase_order_items GROUP BY api_id) p ON p.api_id=i.api_id""")["v"])
-low_stock = int(query_one("""SELECT COUNT(*) AS n FROM inventory i JOIN apis a ON a.id=i.api_id
-    WHERE (i.on_hand-i.reserved-i.quarantined) <= a.minimum_stock""")["n"])
+low_stock = int(query_one("""SELECT COUNT(*) AS n FROM apis a LEFT JOIN inventory i ON i.api_id=a.id
+    WHERE (COALESCE(i.on_hand,0)-COALESCE(i.reserved,0)-COALESCE(i.quarantined,0)) <= a.minimum_stock""")["n"])
+overdue_pos = int(query_one("""SELECT COUNT(*) AS n FROM purchase_orders
+    WHERE status IN ('Pending','Confirmed','Partially Received') AND expected_delivery_date < date('now')""")["n"])
 
-m1, m2, m3, m4, m5 = st.columns(5)
-m1.metric("Materials tracked", f"{api_count:,}")
-m2.metric("Registered suppliers", f"{supplier_count:,}")
-m3.metric("Inventory value", format_inr(stock_value), help="Estimated using average recorded purchase-order unit price. Excludes materials without price history.")
-m4.metric("Low-stock materials", f"{low_stock:,}")
-m5.metric("Open purchase orders", f"{po_pending:,}")
+section_heading("Operational snapshot", "Live figures from your workspace database")
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("API / materials", f"{api_count:,}", help="Registered materials in the material master.")
+m2.metric("Approved suppliers", f"{approved_count:,}", help=f"{supplier_count:,} total supplier records.")
+m3.metric("Inventory value", format_inr(stock_value), help="Estimate based on average recorded PO unit prices; excludes materials without price history.")
+m4.metric("Open purchase orders", f"{po_open:,}", delta=f"{overdue_pos} overdue" if overdue_pos else "No overdue orders", delta_color="inverse" if overdue_pos else "off")
 
-st.markdown("### Inventory and procurement")
+section_heading("Quick actions", "Jump directly to common workflows")
+qa1, qa2, qa3, qa4 = st.columns(4)
+with qa1:
+    st.markdown('<div class="action-card"><strong>＋ Add a material</strong><span>Register an API, intermediate or excipient.</span></div>', unsafe_allow_html=True)
+    st.page_link("pages/api_intelligence.py", label="Open API intelligence", icon="🧬")
+with qa2:
+    st.markdown('<div class="action-card"><strong>＋ Register supplier</strong><span>Maintain vendor details and qualification status.</span></div>', unsafe_allow_html=True)
+    st.page_link("pages/suppliers.py", label="Open suppliers", icon="🏭")
+with qa3:
+    st.markdown('<div class="action-card"><strong>＋ Record stock</strong><span>Post receipts, issues and stock allocations.</span></div>', unsafe_allow_html=True)
+    st.page_link("pages/inventory.py", label="Open inventory", icon="📦")
+with qa4:
+    st.markdown('<div class="action-card"><strong>＋ Create purchase order</strong><span>Plan replenishment from an approved supplier.</span></div>', unsafe_allow_html=True)
+    st.page_link("pages/purchase_orders.py", label="Open purchasing", icon="🧾")
+
+section_heading("Supply position", "Inventory availability and supplier qualification")
 left, right = st.columns([1.35, 1])
 with left:
     stock = query_df("""SELECT a.name AS material, a.unit, a.minimum_stock,
-        ROUND(i.on_hand-i.reserved-i.quarantined,2) AS available_stock
+        ROUND(COALESCE(i.on_hand,0)-COALESCE(i.reserved,0)-COALESCE(i.quarantined,0),2) AS available_stock,
+        a.criticality
         FROM apis a LEFT JOIN inventory i ON i.api_id=a.id ORDER BY available_stock ASC""")
     if not stock.empty:
-        fig = px.bar(stock, x="material", y="available_stock", color="available_stock", color_continuous_scale=["#e7a34b", "#2c8a74"], title="Available inventory by material", hover_data=["unit", "minimum_stock"])
-        fig.update_layout(height=340, margin=dict(l=10,r=10,t=50,b=10), coloraxis_showscale=False, plot_bgcolor="white", paper_bgcolor="white", xaxis_title=None, yaxis_title="Available stock")
-        st.plotly_chart(fig, use_container_width=True)
+        chart_stock = stock.sort_values("available_stock", ascending=True).head(8)
+        fig = px.bar(
+            chart_stock, x="available_stock", y="material", orientation="h",
+            color="criticality",
+            color_discrete_map={"Critical":"#c95b58","High":"#d68b45","Medium":"#3c8f91","Low":"#9aa8b8"},
+            hover_data=["unit","minimum_stock"],
+        )
+        fig.update_layout(
+            height=330, margin=dict(l=8,r=16,t=12,b=12), paper_bgcolor="white", plot_bgcolor="white",
+            xaxis_title="Available stock", yaxis_title=None, legend_title=None,
+            font=dict(family="Inter, sans-serif", color="#526176", size=11),
+            yaxis=dict(autorange="reversed", showgrid=False),
+            xaxis=dict(gridcolor="#edf1f5", zeroline=False),
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
     else:
-        st.info("Add API/material records and inventory to see the chart.")
+        st.info("Add materials to start seeing stock positions.")
 with right:
     statuses = query_df("SELECT qualification_status AS status, COUNT(*) AS suppliers FROM suppliers GROUP BY qualification_status")
     if not statuses.empty:
-        fig = px.pie(statuses, names="status", values="suppliers", hole=.62, title="Supplier qualification")
-        fig.update_layout(height=340, margin=dict(l=10,r=10,t=50,b=10), paper_bgcolor="white", legend_title=None)
-        st.plotly_chart(fig, use_container_width=True)
+        palette = {"Approved":"#23836f","Under Evaluation":"#d49a46","Suspended":"#c45e5b","Not Qualified":"#8592a3"}
+        fig = px.pie(statuses, names="status", values="suppliers", hole=.72, color="status", color_discrete_map=palette)
+        fig.update_traces(textposition="inside", textinfo="percent", marker=dict(line=dict(color="#ffffff", width=3)))
+        fig.update_layout(height=330, margin=dict(l=8,r=8,t=12,b=10), paper_bgcolor="white",
+                          legend_title=None, font=dict(family="Inter, sans-serif", color="#526176", size=10))
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
     else:
-        st.info("Supplier qualification distribution will appear here.")
+        st.info("Supplier qualification distribution will appear when suppliers are registered.")
 
-st.markdown("### Needs attention")
-alerts = query_df("""SELECT a.material_code, a.name AS material, a.criticality, a.unit,
-    ROUND(i.on_hand-i.reserved-i.quarantined,2) AS available_stock, a.minimum_stock
-    FROM apis a JOIN inventory i ON a.id=i.api_id
-    WHERE (i.on_hand-i.reserved-i.quarantined) <= a.minimum_stock
-    ORDER BY CASE a.criticality WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 ELSE 4 END""")
-if alerts.empty:
-    st.success("No materials are currently below their configured minimum stock level.")
-else:
-    st.dataframe(alerts, use_container_width=True, hide_index=True)
-
-c1, c2 = st.columns([1, 1])
-with c1:
-    delayed = query_df("""SELECT p.po_number, s.name AS supplier, p.expected_delivery_date, p.status
-        FROM purchase_orders p JOIN suppliers s ON s.id=p.supplier_id
-        WHERE p.status IN ('Pending','Confirmed','Partially Received') AND p.expected_delivery_date < date('now')
-        ORDER BY p.expected_delivery_date""")
-    st.markdown("#### Overdue purchase orders")
+section_heading("Needs attention", f"{low_stock} low-stock materials · {overdue_pos} overdue orders")
+low = query_df("""SELECT a.material_code AS code,a.name AS material,a.criticality,a.unit,
+    ROUND(COALESCE(i.on_hand,0)-COALESCE(i.reserved,0)-COALESCE(i.quarantined,0),2) AS available,
+    a.minimum_stock AS minimum
+    FROM apis a LEFT JOIN inventory i ON i.api_id=a.id
+    WHERE (COALESCE(i.on_hand,0)-COALESCE(i.reserved,0)-COALESCE(i.quarantined,0)) <= a.minimum_stock
+    ORDER BY CASE a.criticality WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 ELSE 4 END, available""")
+delayed = query_df("""SELECT p.po_number AS order_no,s.name AS supplier,p.expected_delivery_date AS due_date,
+    p.status,a.name AS material
+    FROM purchase_orders p JOIN suppliers s ON s.id=p.supplier_id
+    JOIN purchase_order_items i ON i.purchase_order_id=p.id JOIN apis a ON a.id=i.api_id
+    WHERE p.status IN ('Pending','Confirmed','Partially Received') AND p.expected_delivery_date < date('now')
+    ORDER BY p.expected_delivery_date LIMIT 8""")
+attention_left, attention_right = st.columns(2)
+with attention_left:
+    st.markdown("**Low-stock materials**")
+    if low.empty:
+        st.success("All materials are above their configured minimum stock.")
+    else:
+        st.dataframe(low, use_container_width=True, hide_index=True, height=250)
+with attention_right:
+    st.markdown("**Overdue purchase orders**")
     if delayed.empty:
-        st.caption("No overdue open purchase orders.")
+        st.success("No overdue open purchase orders.")
     else:
-        st.dataframe(delayed, use_container_width=True, hide_index=True)
-with c2:
-    activity = query_df("SELECT created_at, action, entity_type, description FROM activity_logs ORDER BY id DESC LIMIT 7")
-    st.markdown("#### Recent activity")
-    if activity.empty:
-        st.caption("Activity will appear as you use the workspace.")
-    else:
-        st.dataframe(activity, use_container_width=True, hide_index=True)
+        st.dataframe(delayed, use_container_width=True, hide_index=True, height=250)
+
+section_heading("Procurement activity", "Recent changes recorded in the activity log")
+activity = query_df("SELECT created_at,action,entity_type,description FROM activity_logs ORDER BY id DESC LIMIT 8")
+if activity.empty:
+    st.caption("Activity will appear here as you start using the workspace.")
+else:
+    st.dataframe(activity, use_container_width=True, hide_index=True, height=260)
+
+st.caption("API Sentinel MVP · Rule-based alerts only. Forecasting and machine-learning risk estimates are not yet enabled.")

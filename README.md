@@ -1,8 +1,8 @@
 # API SENTINEL
 
-AI-ready pharmaceutical API supply-chain intelligence workspace for small and medium-sized Indian pharmaceutical manufacturers.
+API Sentinel is an AI-ready pharmaceutical API supply-chain intelligence workspace for small and medium-sized Indian pharmaceutical manufacturers.
 
-This first version is a functional Streamlit MVP for API/material master data, supplier records, inventory movements, purchase orders, trade-data imports and transparent rule-based risk alerts. Machine-learning models are intentionally not implemented in this MVP.
+The current Streamlit MVP includes API/material master data, supplier records, inventory movements, purchase orders, trade-data imports and transparent rule-based risk alerts. Its interface uses a consistent light SaaS design with an operational dashboard, quick workflow links and clearer data-quality notices.
 
 ## Features
 
@@ -14,34 +14,16 @@ This first version is a functional Streamlit MVP for API/material master data, s
 - Import intelligence: validated CSV imports, country-level shares, HHI concentration calculations, historical trends and exports.
 - Risk overview: transparent rules for low stock, overdue purchase orders, supplier qualification and import concentration.
 
-## Requirements
-
-- Python 3.10 or newer recommended.
-- pip.
-- Windows, macOS or Linux.
-
 ## Run locally
 
-Create a virtual environment:
+Requirements: Python 3.10+ and pip.
 
     python -m venv .venv
-
-Activate it on Windows PowerShell:
-
-    .venv\Scripts\Activate.ps1
-
-On macOS or Linux:
-
-    source .venv/bin/activate
-
-Install and run:
-
+    .venv\Scripts\activate
     pip install -r requirements.txt
     streamlit run app.py
 
-Streamlit will print a local URL, usually http://localhost:8501.
-
-On Windows, double-click start_app.bat to create a virtual environment if needed, install dependencies and start the application.
+On Windows, double-click start_app.bat.
 
 ## First launch and demo data
 
@@ -55,56 +37,36 @@ Required columns:
 
     period,hs_code,product_description,country,import_value_inr,import_quantity,quantity_unit
 
-The period must use YYYY-MM. Optional fields are data_source and is_simulated (0 or 1).
+The period must use YYYY-MM. Optional fields are data_source and is_simulated (0 or 1). Verify HS-code scope before describing a trade category as a specific API: tariff headings can include intermediates or other chemical products. Import value divided by quantity is an aggregate customs unit-value proxy, not a company's verified purchase price.
 
-Use official sources such as India's TradeStat portal or UN Comtrade where appropriate. Verify HS-code scope before labelling a trade category as a specific API: tariff headings may include intermediates or other chemical products. Import value divided by quantity is an aggregate customs unit-value proxy, not a company's verified purchase price.
-
-## Database and data safety
+## Data safety and compliance boundary
 
 - SQLite database: data/api_sentinel.db.
 - Schema reference: schema.sql.
-- Database access and schema creation: src/db.py.
-- Business calculations and inventory / PO transaction logic: src/logic.py.
-- .gitignore excludes the local SQLite database and secrets.
-- Inventory receipts through purchase orders are committed with the corresponding PO item update in one database transaction.
-- Supplier qualification is a human/company-controlled field. The application does not approve suppliers automatically. Purchase orders are blocked unless the selected supplier is marked Approved and explicitly associated with the selected material.
-
-Back up the SQLite database before experimenting with production-like data. Do not use identifiable, confidential or regulated company information without authorisation and appropriate controls.
+- Database access: src/db.py.
+- Business calculations and transaction logic: src/logic.py.
+- .gitignore excludes local database files and secrets.
+- Purchase-order receipts and their inventory updates are committed in one database transaction.
+- Supplier qualification is controlled by the organisation's authorised quality process. The application does not approve suppliers automatically.
+- This is a development prototype, not validated procurement software or a GMP-compliant electronic record system.
 
 ## Tests
 
-Run:
-
     python -m unittest discover -s tests -v
-
-## Project structure
-
-    PHARMA-SUPPLY-CHAIN/
-    ├── app.py
-    ├── requirements.txt
-    ├── README.md
-    ├── LICENSE
-    ├── schema.sql
-    ├── src/
-    ├── pages/
-    ├── data/sample/
-    ├── tests/
-    └── .streamlit/config.toml
 
 ## MVP limitations
 
 - No login, role-based access control or multi-tenant isolation.
-- No direct ERP, supplier portal or laboratory instrument integrations.
+- No direct ERP, supplier portal or instrument integrations.
 - Purchase order creation currently supports one material line per PO.
 - Trade-data CSV ingestion is manual; no live government data sync is implemented.
 - Risk alerts are transparent rules, not trained ML predictions.
-- No supplier onboarding or qualification decision is automated.
-- This is a development prototype, not validated procurement software or a GMP-compliant electronic record system.
+- Local SQLite on ephemeral hosting is not suitable for durable production data; configure persistent storage or a managed database before using this with real company records.
 
 ## Planned next phases
 
-1. Add role-based access and approval workflows.
+1. Add managed PostgreSQL and authentication.
 2. Expand purchase orders to multiple material lines.
-3. Add external trade-data ingestion and documented HS-code mapping.
-4. Add consumption and supplier lead-time history tables.
+3. Add external trade-data ingestion and reviewed HS-code mappings.
+4. Add consumption and supplier lead-time history.
 5. Develop and evaluate forecasting and risk models using authorised, representative data.

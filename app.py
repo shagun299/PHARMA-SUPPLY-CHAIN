@@ -16,15 +16,28 @@ st.set_page_config(
 init_db()
 apply_styles()
 
-st.sidebar.markdown("# 🧭 API SENTINEL")
-st.sidebar.caption("Pharmaceutical supply intelligence")
-st.sidebar.markdown("---")
-
-if query_one("SELECT COUNT(*) AS n FROM apis")["n"] == 0:
-    st.sidebar.info("Your workspace is ready. Load example records to explore the application.")
-    if st.sidebar.button("Load demo workspace", type="primary", use_container_width=True):
-        seed_demo_data()
-        st.rerun()
+with st.sidebar:
+    st.markdown(
+        '<div class="sidebar-brand"><span class="brand-mark">A</span>'
+        '<span class="brand-name">API SENTINEL</span>'
+        '<div class="brand-caption">PHARMACEUTICAL SUPPLY INTELLIGENCE</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("---")
+    api_count = int(query_one("SELECT COUNT(*) AS n FROM apis")["n"])
+    if api_count == 0:
+        st.caption("WORKSPACE SETUP")
+        st.info("Your workspace is ready. Load illustrative records to explore the modules.")
+        if st.button("Load demo workspace", type="primary", use_container_width=True):
+            seed_demo_data()
+            st.rerun()
+    else:
+        st.caption("WORKSPACE")
+        st.markdown(
+            f'<div class="sidebar-foot"><strong>{api_count} materials tracked</strong>'
+            '<span>Local workspace · Demo or company data</span></div>',
+            unsafe_allow_html=True,
+        )
 
 pages = [
     st.Page("pages/dashboard.py", title="Overview", icon="📊", default=True),
@@ -36,12 +49,12 @@ pages = [
     st.Page("pages/risk_overview.py", title="Risk overview", icon="⚠️"),
 ]
 
-st.sidebar.markdown("---")
-st.sidebar.caption("WORKSPACE")
 nav = st.navigation(pages)
 with st.sidebar:
-    st.markdown("---")
-    st.caption("API SENTINEL · MVP")
-    st.caption("Decision support only. Not a validated procurement or quality-release system.")
+    st.markdown(
+        '<div class="sidebar-foot"><strong>API SENTINEL · MVP</strong>'
+        '<span>Decision support workspace. Supplier approvals and procurement decisions remain with authorised personnel.</span></div>',
+        unsafe_allow_html=True,
+    )
 
 nav.run()
